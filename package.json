@@ -1,0 +1,81 @@
+{
+  "name": "sticker-notes",
+  "version": "0.1.0",
+  "author": "lxm1550355-ai",
+  "repository": "https://github.com/lxm1550355-ai/sticker-notes",
+  "description": "Lightweight transparent desktop sticky note with calendar, daily/weekly work logs, edge auto-hide, and MCP server for AI agents",
+  "private": true,
+  "main": "dist-electron/main/index.js",
+  "scripts": {
+    "dev": "concurrently -k \"pnpm:dev:vite\" \"pnpm:dev:electron\"",
+    "dev:vite": "vite",
+    "dev:electron": "wait-on http://localhost:5173 && tsc -p tsconfig.electron.json && electron .",
+    "build": "pnpm build:renderer && pnpm build:electron && pnpm build:mcp",
+    "build:renderer": "vite build",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build:mcp": "tsc -p tsconfig.mcp.json && node scripts/bundle-mcp.mjs",
+    "dist:win": "pnpm build && electron-builder --win zip",
+    "start": "pnpm build && electron .",
+    "mcp": "node dist-mcp/mcp/server.js"
+  },
+  "build": {
+    "appId": "com.sticker.notes",
+    "productName": "Sticker",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist-renderer/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "assets",
+        "to": "assets",
+        "filter": [
+          "icon.png",
+          "tray-icon.png",
+          "icon.ico",
+          "app-icon.ico"
+        ]
+      },
+      {
+        "from": "dist-mcp/sticker-mcp.js",
+        "to": "sticker-mcp.js"
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+    }
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "chokidar": "^4.0.3",
+    "lucide-react": "^0.469.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.0.6",
+    "@types/react-dom": "^19.0.3",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "electron": "^39.8.10",
+    "electron-builder": "^26.18.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.11",
+    "wait-on": "^8.0.2"
+  }
+}

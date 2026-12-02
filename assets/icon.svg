@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Clean white rounded tile with hairline neutral border -->
+  <rect
+    x="16"
+    y="16"
+    width="224"
+    height="224"
+    rx="56"
+    fill="#FFFFFF"
+    stroke="#E4E4E7"
+    stroke-width="3"
+  />
+
+  <!-- Minimalist line-art sticky note with folded bottom-right corner -->
+  <path
+    d="M84 68 H172 A16 16 0 0 1 188 84 V148 L148 188 H84 A16 16 0 0 1 68 172 V84 A16 16 0 0 1 84 68 Z"
+    fill="none"
+    stroke="#18181B"
+    stroke-width="10"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Fold crease -->
+  <path
+    d="M148 188 V160 A12 12 0 0 1 160 148 H188"
+    fill="none"
+    stroke="#18181B"
+    stroke-width="10"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Clean minimalist checkmark inside -->
+  <path
+    d="M100 124 L118 142 L156 104"
+    fill="none"
+    stroke="#18181B"
+    stroke-width="10"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>
