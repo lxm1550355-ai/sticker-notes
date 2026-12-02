@@ -4,6 +4,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Cloud,
+  ExternalLink,
   FolderOpen,
   Magnet,
   Minus,
@@ -12,9 +14,17 @@ import {
   Sparkles,
   Trash2
 } from 'lucide-react';
-import { AppSettings, DailyRecord, DateMarker, WeeklyRecord } from '../shared/types';
+import {
+  AppSettings,
+  DailyRecord,
+  DateMarker,
+  GoogleScheduleEvent,
+  GoogleSyncStatus,
+  WeeklyRecord
+} from '../shared/types';
 import { addDays, getIsoWeekId, getTodayDate, parseDate } from '../shared/dateUtils';
 import { CalendarDrawer } from './components/CalendarDrawer';
+import { GoogleSyncPanel } from './components/GoogleSyncPanel';
 import type { DockState } from '../main/edgeDock';
 
 type TabKey = 'tasks' | 'daily' | 'weekly';
@@ -77,6 +87,16 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('tasks');
   const [showCalendar, setShowCalendar] = useState(false);
   const [showAppearance, setShowAppearance] = useState(false);
+  const [showGooglePanel, setShowGooglePanel] = useState(false);
+  const [googleEvents, setGoogleEvents] = useState<GoogleScheduleEvent[]>([]);
+  const [googleStatus, setGoogleStatus] = useState<GoogleSyncStatus>({
+    connected: false,
+    hasCredentials: false,
+    syncing: false,
+    calendars: [],
+    visibleCalendarIds: [],
+    targetCalendarId: 'primary'
+  });
 
   const [daily, setDaily] = useState<DailyRecord>({
     date: selectedDate,
@@ -117,16 +137,18 @@ export const App: React.FC = () => {
   const weekId = useMemo(() => getIsoWeekId(selectedDate), [selectedDate]);
 
   const loadAll = useCallback(async (date: string, wkId: string) => {
-    const [d, w, m] = await Promise.all([
+    const [d, w, m, gEvents] = await Promise.all([
       window.stickerApi.readDaily(date),
       window.stickerApi.readWeekly(wkId),
-      window.stickerApi.listDateMarkers()
+      window.stickerApi.listDateMarkers(),
+      window.stickerApi.getGoogleEvents(date)
     ]);
     setDaily(d);
     setDailyDraft(d.summary);
     setWeekly(w);
     setWeeklyDraft(w.summary);
     setMarkers(m);
+    setGoogleEvents(gEvents);
   }, []);
 
   useEffect(() => {
@@ -136,6 +158,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     window.stickerApi.getSettings().then(setSettings);
     window.stickerApi.getDockState().then(setDockState);
+    window.stickerApi.getGoogleStatus().then(setGoogleStatus);
 
     const offData = window.stickerApi.onDataChanged(() => {
       loadAll(selectedDate, weekId);
@@ -143,11 +166,13 @@ export const App: React.FC = () => {
     });
     const offSettings = window.stickerApi.onSettingsChanged(setSettings);
     const offDock = window.stickerApi.onDockStateChanged(setDockState);
+    const offGoogle = window.stickerApi.onGoogleStatusChanged(setGoogleStatus);
 
     return () => {
       offData();
       offSettings();
       offDock();
+      offGoogle();
     };
   }, [selectedDate, weekId, loadAll]);
 
@@ -345,10 +370,32 @@ export const App: React.FC = () => {
         <div className="title-actions">
           <button
             className={`icon-btn ${showCalendar ? 'active' : ''}`}
-            onClick={() => setShowCalendar((v) => !v)}
+            onClick={() => {
+              setShowCalendar((v) => !v);
+              setShowAppearance(false);
+              setShowGooglePanel(false);
+            }}
             title="展开/收起日历"
           >
             <Calendar size={14} />
+          </button>
+          <button
+            className={`icon-btn google-trigger-btn ${showGooglePanel ? 'active' : ''}`}
+            onClick={() => {
+              setShowGooglePanel((v) => !v);
+              setShowAppearance(false);
+              setShowCalendar(false);
+            }}
+            title={
+              googleStatus.connected
+                ? googleStatus.syncing
+                  ? 'Google 日历同步中...'
+                  : 'Google 日历已连接（点击管理或同步）'
+                : '连接 Google 日历同步待办'
+            }
+          >
+            <Cloud size={14} className={googleStatus.syncing ? 'pulse-icon' : ''} />
+            {googleStatus.connected && <span className="google-btn-dot" />}
           </button>
           <button
             className={`icon-btn ${settings.alwaysOnTop ? 'active' : ''}`}
@@ -368,7 +415,11 @@ export const App: React.FC = () => {
           </button>
           <button
             className={`icon-btn ${showAppearance ? 'active' : ''}`}
-            onClick={() => setShowAppearance((v) => !v)}
+            onClick={() => {
+              setShowAppearance((v) => !v);
+              setShowGooglePanel(false);
+              setShowCalendar(false);
+            }}
             title="外观设置（背景透明度 / 背景色 / 图标色）"
           >
             <Palette size={14} />
@@ -456,6 +507,11 @@ export const App: React.FC = () => {
         </div>
       )}
 
+      {/* Google Calendar Sync Panel */}
+      {showGooglePanel && (
+        <GoogleSyncPanel status={googleStatus} onStatusChange={setGoogleStatus} />
+      )}
+
       {/* Expandable Calendar */}
       {showCalendar && (
         <CalendarDrawer
@@ -507,6 +563,34 @@ export const App: React.FC = () => {
                     顺延未完成到今天
                   </button>
                 )}
+              </div>
+            )}
+
+            {googleEvents.length > 0 && (
+              <div className="google-schedule-strip">
+                {googleEvents.map((ev) => (
+                  <button
+                    key={`${ev.calendarId}-${ev.id}-${ev.startTime || 'all'}`}
+                    type="button"
+                    className="google-schedule-item"
+                    onClick={() => {
+                      if (ev.htmlLink) {
+                        void window.stickerApi.openExternalUrl(ev.htmlLink);
+                      }
+                    }}
+                    title={`${ev.calendarSummary} · ${ev.isAllDay ? '全天' : `${ev.startTime || ''}${ev.endTime ? `-${ev.endTime}` : ''}`}`}
+                  >
+                    <span
+                      className="google-schedule-dot"
+                      style={{ background: ev.backgroundColor || 'var(--icon-color)' }}
+                    />
+                    <span className="google-schedule-time">
+                      {ev.isAllDay ? '全天' : ev.startTime}
+                    </span>
+                    <span className="google-schedule-title">{ev.summary}</span>
+                    {ev.htmlLink && <ExternalLink size={10} className="google-schedule-ext" />}
+                  </button>
+                ))}
               </div>
             )}
 

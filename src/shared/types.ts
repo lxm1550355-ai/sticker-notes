@@ -39,3 +39,36 @@ export interface AppSettings {
     height: number;
   };
 }
+
+export interface GoogleCalendarEntry {
+  id: string;
+  summary: string;
+  primary?: boolean;
+  accessRole?: string;
+  backgroundColor?: string;
+}
+
+export interface GoogleScheduleEvent {
+  id: string;
+  calendarId: string;
+  calendarSummary: string;
+  backgroundColor?: string;
+  summary: string;
+  date: string; // YYYY-MM-DD
+  startTime?: string; // HH:mm
+  endTime?: string; // HH:mm
+  isAllDay: boolean;
+  htmlLink?: string;
+}
+
+export interface GoogleSyncStatus {
+  connected: boolean;
+  hasCredentials: boolean;
+  clientIdPreview?: string;
+  syncing: boolean;
+  lastSyncedAt?: string;
+  lastError?: string;
+  calendars: GoogleCalendarEntry[];
+  visibleCalendarIds: string[];
+  targetCalendarId: string;
+}

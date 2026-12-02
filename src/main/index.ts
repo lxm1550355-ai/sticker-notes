@@ -16,6 +16,8 @@ import { AppSettings } from '../shared/types';
 import { SettingsStore } from './settings';
 import { EdgeDockController } from './edgeDock';
 import { checkForUpdates } from './updater';
+import { GoogleAuthManager } from './googleAuth';
+import { GoogleCalendarSync } from './googleSync';
 
 const isDev = !app.isPackaged && Boolean(process.env.VITE_DEV_SERVER_URL || process.env.ELECTRON_DEV);
 
@@ -25,6 +27,9 @@ let watcher: FSWatcher | null = null;
 let edgeDock: EdgeDockController | null = null;
 let storage: MarkdownStorage;
 let settingsStore: SettingsStore;
+let googleAuth: GoogleAuthManager;
+let googleSync: GoogleCalendarSync;
+let autoSyncTimer: NodeJS.Timeout | null = null;
 
 function resolveDataDir(): string {
   // Store data/ right next to the executable (supports both unzipped portable folder & single-file portable)
@@ -122,6 +127,11 @@ function createMainWindow(): void {
 
   mainWindow.on('moved', scheduleSaveBounds);
   mainWindow.on('resized', scheduleSaveBounds);
+  mainWindow.on('focus', () => {
+    if (googleSync?.shouldAutoSyncOnFocus()) {
+      void googleSync.syncNow();
+    }
+  });
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
@@ -184,6 +194,13 @@ function setupTray(): void {
         label: '打开日志数据目录 (data/)',
         click: () => {
           shell.openPath(storage.dataDir);
+        }
+      },
+      {
+        label: '立即同步 Google 日历',
+        enabled: Boolean(googleSync?.getStatus().connected),
+        click: () => {
+          void googleSync?.syncNow();
         }
       },
       {
@@ -256,22 +273,54 @@ function registerIpcHandlers(): void {
   ipcMain.handle('storage:open-data-dir', () => shell.openPath(storage.dataDir));
 
   ipcMain.handle('daily:read', (_e, date: string) => storage.readDaily(date));
-  ipcMain.handle('daily:add-task', (_e, date: string, text: string) => storage.addTask(date, text));
-  ipcMain.handle('daily:toggle-task', (_e, date: string, index: number) =>
-    storage.toggleTask(date, index)
-  );
-  ipcMain.handle('daily:update-task', (_e, date: string, index: number, text: string) =>
-    storage.updateTaskText(date, index, text)
-  );
-  ipcMain.handle('daily:delete-task', (_e, date: string, index: number) =>
-    storage.deleteTask(date, index)
-  );
+  ipcMain.handle('daily:add-task', (_e, date: string, text: string) => {
+    const updated = storage.addTask(date, text);
+    googleSync?.pushTaskAdded(date, text);
+    return updated;
+  });
+  ipcMain.handle('daily:toggle-task', (_e, date: string, index: number) => {
+    const updated = storage.toggleTask(date, index);
+    const task = updated.tasks[index];
+    if (task) {
+      googleSync?.pushTaskToggled(date, task.text, task.completed);
+    }
+    return updated;
+  });
+  ipcMain.handle('daily:update-task', (_e, date: string, index: number, text: string) => {
+    const prev = storage.readDaily(date);
+    const oldTask = prev.tasks[index];
+    const updated = storage.updateTaskText(date, index, text);
+    const nextTask = updated.tasks[index];
+    if (oldTask && nextTask) {
+      googleSync?.pushTaskUpdated(date, oldTask.text, nextTask.text, nextTask.completed);
+    }
+    return updated;
+  });
+  ipcMain.handle('daily:delete-task', (_e, date: string, index: number) => {
+    const prev = storage.readDaily(date);
+    const targetTask = prev.tasks[index];
+    const updated = storage.deleteTask(date, index);
+    if (targetTask) {
+      googleSync?.pushTaskDeleted(date, targetTask.text);
+    }
+    return updated;
+  });
   ipcMain.handle('daily:update-summary', (_e, date: string, summary: string) =>
     storage.updateDailySummary(date, summary, false)
   );
-  ipcMain.handle('daily:carry-over', (_e, fromDate: string, toDate: string) =>
-    storage.carryOverPendingTasks(fromDate, toDate)
-  );
+  ipcMain.handle('daily:carry-over', (_e, fromDate: string, toDate: string) => {
+    const prevTarget = storage.readDaily(toDate);
+    const prevSet = new Set(prevTarget.tasks.map((t) => t.text.trim()));
+    const res = storage.carryOverPendingTasks(fromDate, toDate);
+    if (res.addedCount > 0) {
+      for (const t of res.target.tasks) {
+        if (!prevSet.has(t.text.trim())) {
+          googleSync?.pushTaskAdded(toDate, t.text);
+        }
+      }
+    }
+    return res;
+  });
   ipcMain.handle('daily:markers', () => storage.listDateMarkers());
   ipcMain.handle('daily:range', (_e, startDate: string, endDate: string) =>
     storage.getRangeLogs(startDate, endDate)
@@ -284,6 +333,34 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('settings:get', () => settingsStore.get());
   ipcMain.handle('settings:update', (_e, patch: Partial<AppSettings>) => applySettings(patch));
+
+  ipcMain.handle('google:get-status', () => googleSync.getStatus());
+  ipcMain.handle('google:save-credentials', (_e, clientId: string, clientSecret: string) =>
+    googleSync.saveCredentials(clientId, clientSecret)
+  );
+  ipcMain.handle('google:connect', () =>
+    googleSync.connect(() => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.show();
+        edgeDock?.forceExpand();
+        mainWindow.focus();
+      }
+    })
+  );
+  ipcMain.handle('google:disconnect', () => googleSync.disconnect());
+  ipcMain.handle('google:sync-now', () => googleSync.syncNow());
+  ipcMain.handle(
+    'google:update-prefs',
+    (_e, patch: { visibleCalendarIds?: string[]; targetCalendarId?: string }) =>
+      googleSync.updatePreferences(patch)
+  );
+  ipcMain.handle('google:get-events', (_e, date: string) => googleSync.getEventsForDate(date));
+  ipcMain.handle('shell:open-external', (_e, url: string) => {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+      return shell.openExternal(url);
+    }
+    return Promise.resolve();
+  });
 
   ipcMain.handle('window:hide', () => {
     mainWindow?.hide();
@@ -314,6 +391,19 @@ if (!gotSingleLock) {
     const dataDir = resolveDataDir();
     storage = new MarkdownStorage(dataDir);
     settingsStore = new SettingsStore(dataDir);
+    googleAuth = new GoogleAuthManager(dataDir);
+    googleSync = new GoogleCalendarSync(dataDir, googleAuth, storage, {
+      onStatusChanged: (status) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('google:status-changed', status);
+        }
+      },
+      onDataChanged: () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('data:changed');
+        }
+      }
+    });
 
     registerIpcHandlers();
     createMainWindow();
@@ -324,6 +414,19 @@ if (!gotSingleLock) {
       toggleWindowVisibility();
     });
 
+    // Auto-sync Google Calendar on startup (if connected) and every 15 minutes
+    setTimeout(() => {
+      if (googleSync.getStatus().connected) {
+        void googleSync.syncNow();
+      }
+    }, 4000);
+
+    autoSyncTimer = setInterval(() => {
+      if (googleSync.getStatus().connected) {
+        void googleSync.syncNow();
+      }
+    }, 15 * 60 * 1000);
+
     if (app.isPackaged) {
       setTimeout(() => {
         void checkForUpdates(true);
@@ -333,6 +436,11 @@ if (!gotSingleLock) {
 
   app.on('will-quit', () => {
     globalShortcut.unregisterAll();
+    if (autoSyncTimer) {
+      clearInterval(autoSyncTimer);
+      autoSyncTimer = null;
+    }
+    googleAuth?.cancelPendingAuth();
     watcher?.close();
     edgeDock?.destroy();
   });

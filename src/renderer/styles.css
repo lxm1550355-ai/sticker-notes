@@ -79,6 +79,7 @@ body,
   position: relative;
   width: 100%;
   height: 100%;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   /* Clear Liquid Glass: transparent base + glossy curved specular sheen + subtle rim refraction */
@@ -125,6 +126,7 @@ body,
   align-items: center;
   gap: 4px;
   min-width: 0;
+  flex-shrink: 0;
 }
 
 .nav-arrow-btn {
@@ -155,12 +157,15 @@ body,
   letter-spacing: 0.3px;
   color: var(--text-primary);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .weekday-badge {
   font-size: 11px;
   color: var(--text-secondary);
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .today-pill {
@@ -174,6 +179,8 @@ body,
   border-radius: 999px;
   cursor: pointer;
   text-shadow: none;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: filter 0.15s ease;
 }
 
@@ -185,7 +192,28 @@ body,
   display: flex;
   align-items: center;
   gap: 2px;
+  flex-shrink: 0;
   -webkit-app-region: no-drag;
+}
+
+/* Responsive two-row titlebar when sticky note width is narrow (< 397px) */
+@container (max-width: 396px) {
+  .titlebar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    padding: 9px 12px 7px;
+  }
+
+  .title-left {
+    width: 100%;
+  }
+
+  .title-actions {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 2px;
+  }
 }
 
 .icon-btn {
@@ -771,4 +799,421 @@ body,
   border-right: 1.5px solid var(--icon-color);
   border-bottom: 1.5px solid var(--icon-color);
   border-radius: 0 0 3px 0;
+}
+
+/* Google Calendar Sync Button & Panel */
+.google-trigger-btn {
+  position: relative;
+}
+
+.google-btn-dot {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #34d399;
+}
+
+.spin {
+  animation: sticker-spin 1s linear infinite;
+}
+
+.pulse-icon {
+  animation: sticker-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes sticker-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sticker-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.google-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 12px 10px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-faint);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.google-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.google-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.google-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.google-status-dot.connected {
+  background: #34d399;
+}
+
+.google-panel-title {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.google-sync-time {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.google-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.google-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border-faint);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.google-mini-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-subtle);
+}
+
+.google-mini-btn.danger:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.google-mini-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.google-setup-body,
+.google-creds-form,
+.google-creds-saved,
+.google-connected-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.google-creds-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-muted);
+  user-select: text;
+}
+
+.google-input {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-faint);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  outline: none;
+  user-select: text;
+}
+
+.google-input:focus {
+  border-color: var(--icon-color);
+}
+
+.google-input::placeholder {
+  color: var(--text-muted);
+}
+
+.google-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.google-primary-btn {
+  flex: 1;
+  border: 1px solid var(--icon-color);
+  background: var(--icon-soft);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: filter 0.15s ease, background 0.15s ease;
+}
+
+.google-primary-btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.google-primary-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.google-ghost-btn {
+  border: 1px solid var(--border-faint);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.google-ghost-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.google-guide-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  padding: 2px 0;
+  cursor: pointer;
+}
+
+.google-guide-toggle:hover {
+  color: var(--text-primary);
+}
+
+.google-guide-box {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-faint);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.google-guide-box ol {
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.google-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: transparent;
+  color: var(--icon-color);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.google-pref-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.google-pref-label {
+  width: 50px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.google-select {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--border-faint);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  outline: none;
+  cursor: pointer;
+}
+
+.google-select option {
+  background: #1e2430;
+  color: #f8fafc;
+}
+
+.sticker-shell.light-theme .google-select option {
+  background: #f8fafc;
+  color: #111827;
+}
+
+.google-cal-section {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.google-cal-list {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.google-cal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--border-faint);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.google-cal-chip.checked {
+  border-color: var(--icon-color);
+  background: var(--icon-soft);
+  color: var(--text-primary);
+}
+
+.google-cal-color {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.google-cal-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 120px;
+}
+
+.google-error {
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(248, 113, 113, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: var(--danger);
+  font-size: 11px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+/* Google Calendar Schedule Strip inside Tasks Tab */
+.google-schedule-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 6px;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-faint);
+  max-height: 92px;
+  overflow-y: auto;
+}
+
+.google-schedule-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 11.5px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.google-schedule-item:hover {
+  background: var(--bg-hover);
+}
+
+.google-schedule-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.google-schedule-time {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  min-width: 34px;
+}
+
+.google-schedule-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.google-schedule-ext {
+  opacity: 0;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: opacity 0.14s ease;
+}
+
+.google-schedule-item:hover .google-schedule-ext {
+  opacity: 0.9;
 }

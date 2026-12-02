@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { AppSettings, DailyRecord, DateMarker, WeeklyRecord } from '../shared/types';
+import {
+  AppSettings,
+  DailyRecord,
+  DateMarker,
+  GoogleScheduleEvent,
+  GoogleSyncStatus,
+  WeeklyRecord
+} from '../shared/types';
 import { DockState } from '../main/edgeDock';
 
 export interface StickerApi {
@@ -24,9 +31,21 @@ export interface StickerApi {
   hideWindow: () => Promise<void>;
   resizeWindow: (width: number, height: number) => Promise<void>;
   getDockState: () => Promise<DockState>;
+  getGoogleStatus: () => Promise<GoogleSyncStatus>;
+  saveGoogleCredentials: (clientId: string, clientSecret: string) => Promise<GoogleSyncStatus>;
+  connectGoogle: () => Promise<GoogleSyncStatus>;
+  disconnectGoogle: () => Promise<GoogleSyncStatus>;
+  syncGoogleNow: () => Promise<GoogleSyncStatus>;
+  updateGooglePrefs: (patch: {
+    visibleCalendarIds?: string[];
+    targetCalendarId?: string;
+  }) => Promise<GoogleSyncStatus>;
+  getGoogleEvents: (date: string) => Promise<GoogleScheduleEvent[]>;
+  openExternalUrl: (url: string) => Promise<void>;
   onDataChanged: (callback: () => void) => () => void;
   onSettingsChanged: (callback: (settings: AppSettings) => void) => () => void;
   onDockStateChanged: (callback: (state: DockState) => void) => () => void;
+  onGoogleStatusChanged: (callback: (status: GoogleSyncStatus) => void) => () => void;
 }
 
 const api: StickerApi = {
@@ -49,6 +68,15 @@ const api: StickerApi = {
   hideWindow: () => ipcRenderer.invoke('window:hide'),
   resizeWindow: (width, height) => ipcRenderer.invoke('window:resize', width, height),
   getDockState: () => ipcRenderer.invoke('window:get-dock-state'),
+  getGoogleStatus: () => ipcRenderer.invoke('google:get-status'),
+  saveGoogleCredentials: (clientId, clientSecret) =>
+    ipcRenderer.invoke('google:save-credentials', clientId, clientSecret),
+  connectGoogle: () => ipcRenderer.invoke('google:connect'),
+  disconnectGoogle: () => ipcRenderer.invoke('google:disconnect'),
+  syncGoogleNow: () => ipcRenderer.invoke('google:sync-now'),
+  updateGooglePrefs: (patch) => ipcRenderer.invoke('google:update-prefs', patch),
+  getGoogleEvents: (date) => ipcRenderer.invoke('google:get-events', date),
+  openExternalUrl: (url) => ipcRenderer.invoke('shell:open-external', url),
   onDataChanged: (callback) => {
     const listener = () => callback();
     ipcRenderer.on('data:changed', listener);
@@ -63,6 +91,12 @@ const api: StickerApi = {
     const listener = (_e: Electron.IpcRendererEvent, state: DockState) => callback(state);
     ipcRenderer.on('window:dock-state', listener);
     return () => ipcRenderer.removeListener('window:dock-state', listener);
+  },
+  onGoogleStatusChanged: (callback) => {
+    const listener = (_e: Electron.IpcRendererEvent, status: GoogleSyncStatus) =>
+      callback(status);
+    ipcRenderer.on('google:status-changed', listener);
+    return () => ipcRenderer.removeListener('google:status-changed', listener);
   }
 };
 
